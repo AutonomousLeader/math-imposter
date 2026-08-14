@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Math Impostor</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; touch-action:none; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0a0d1a; font-family:-apple-system,'Trebuchet MS',sans-serif; }
+  #game { display:block; width:100%; height:100%; }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+            background:radial-gradient(circle at 50% 30%, #1b2452, #060812); color:#fff; text-align:center; padding:16px;
+            z-index:50; overflow-y:auto; touch-action:pan-y; }
+  .screen > :first-child { margin-top:auto; }        /* centers when it fits, scrolls when it doesn't */
+  .screen > :last-child  { margin-bottom:auto; }
+  @media (max-height:820px){
+    h1 { font-size:8vmin; }
+    .sub { font-size:3.2vmin; margin-bottom:14px; }
+    .rules { font-size:2.9vmin; padding:10px 16px; margin-bottom:12px; }
+    .btn { font-size:4.4vmin; padding:14px 32px; }
+    .btn.red { font-size:3.6vmin; padding:12px 24px; }
+  }
+  .hidden { display:none !important; }
+  h1 { font-size:11vmin; letter-spacing:2px; text-shadow:0 0 22px #6cf, 0 6px 0 #123; margin-bottom:4px; }
+  h1 span { color:#ff5b5b; text-shadow:0 0 22px #f66, 0 6px 0 #401; }
+  .sub { font-size:3.5vmin; opacity:.85; margin-bottom:14px; line-height:1.45; max-width:min(940px, 95vw); }
+  .btn { background:linear-gradient(#3ee08a,#18a75f); color:#04240f; border:none; border-radius:22px; padding:20px 44px;
+         font-size:6vmin; font-weight:900; box-shadow:0 7px 0 #0c6b3c; margin:8px; }
+  .btn:active { transform:translateY(4px); box-shadow:0 3px 0 #0c6b3c; }
+  .btn.blue { background:linear-gradient(#5ec6ff,#1e86d8); color:#02223c; box-shadow:0 7px 0 #12578f; }
+  .btn.red  { background:linear-gradient(#ff8a8a,#e02424); color:#fff; box-shadow:0 7px 0 #7d1010; font-size:4.6vmin; padding:16px 30px; }
+  .rules { text-align:left; font-size:2.9vmin; line-height:1.55; max-width:min(940px, 95vw); white-space:nowrap;
+           background:#ffffff12; padding:12px 20px; border-radius:16px; margin-bottom:14px; overflow-x:auto; }
+  @media (max-width:520px){ .rules { white-space:normal; font-size:3.2vmin; } }
+
+  /* ---------- mini-games ---------- */
+  #gameBox { position:fixed; inset:0; z-index:41; background:#040814f5; display:none; flex-direction:column;
+             align-items:center; justify-content:center; padding:14px; overflow-y:auto; touch-action:pan-y; }
+  #gameTitle { color:#ffb347; font-size:6vmin; font-weight:900; letter-spacing:2px; text-align:center;
+               text-shadow:0 0 18px #f80; }
+  #gameSub { color:#dbe7ff; font-size:3.4vmin; text-align:center; margin:6px 0 14px; line-height:1.5; }
+  #gameSub b { color:#ffe066; font-size:5vmin; }
+  #tttGrid { display:none; grid-template-columns:repeat(3, 1fr); gap:9px; width:100%; max-width:330px; }
+  .cell { aspect-ratio:1; background:#ffffff14; border:4px solid #ffffff2e; border-radius:16px;
+          display:flex; align-items:center; justify-content:center; font-size:13vmin; font-weight:900; color:#fff; }
+  .cell.x { color:#5ec6ff; background:#5ec6ff1f; border-color:#5ec6ff77; }
+  .cell.o { color:#ff6b6b; background:#ff6b6b1f; border-color:#ff6b6b77; }
+  #rpsRow { display:none; gap:10px; justify-content:center; width:100%; max-width:430px; }
+  .rps { flex:1; background:#ffffff14; border:4px solid #ffffff2e; border-radius:20px; padding:14px 4px; text-align:center; }
+  .rps:active { transform:translateY(3px); background:#ffe06633; border-color:#ffe066; }
+  .rps .big { font-size:11vmin; line-height:1.1; }
+  .rps .lbl { color:#dbe7ff; font-weight:900; font-size:2.6vmin; letter-spacing:1px; margin-top:4px; }
+  #gameMsg { color:#fff; font-size:4vmin; font-weight:900; text-align:center; margin-top:16px; min-height:11vmin; line-height:1.4; }
+  #gameMsg .win  { color:#7dffb0; text-shadow:0 0 16px #22c55e; }
+  #gameMsg .lose { color:#ff9a9a; }
+  #gameQuit { margin-top:8px; background:#ffffff1a; border:3px solid #ffffff33; color:#dbe7ff;
+              border-radius:16px; padding:11px 26px; font-size:3.4vmin; font-weight:900; }
+
+  /* ---------- waiting room ---------- */
+  #lobbyScreen { position:fixed; inset:0; z-index:45; display:flex; flex-direction:column;
+                 justify-content:space-between; pointer-events:none; }
+  .lobbyTop { padding:10px 14px 0; text-align:center; color:#fff;
+              background:linear-gradient(#060812f2, #06081200); }
+  .lobbyTitle { font-size:6vmin; font-weight:900; letter-spacing:3px; text-shadow:0 0 18px #6cf; }
+  #lobbyCount { color:#8fe6ff; font-weight:900; font-size:3.4vmin; margin-top:2px; }
+  .lobbyHint { color:#ffffff99; font-size:2.8vmin; margin-top:2px; }
+  .lobbyPanel { pointer-events:auto; background:#0a0f24f2; border-top:4px solid #4a63b8;
+                border-radius:22px 22px 0 0; padding:10px 12px 14px; }
+  .pickLabel { color:#ffe066; font-weight:900; font-size:2.9vmin; letter-spacing:2px; margin:4px 0 5px; text-align:center; }
+  .row { display:flex; flex-wrap:wrap; gap:7px; justify-content:center; }
+  .sw { width:42px; height:42px; border-radius:50%; border:4px solid #ffffff33; }
+  .sw.on { border-color:#fff; transform:scale(1.14); box-shadow:0 0 14px #fff8; }
+  .hw { padding:7px 11px; border-radius:12px; background:#ffffff14; border:3px solid #ffffff26;
+        color:#dbe7ff; font-weight:900; font-size:2.5vmin; letter-spacing:1px; }
+  .hw.on { background:#ffe06633; border-color:#ffe066; color:#ffe066; }
+  .lobbyBtns { display:flex; gap:8px; justify-content:center; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .lobbyBtns .btn { font-size:4.2vmin; padding:13px 26px; margin:0; }
+  .lobbyBtns .btn.red { font-size:3.2vmin; padding:11px 18px; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:fixed; top:0; left:0; right:0; padding:10px 14px; display:flex; align-items:center; gap:10px; z-index:10;
+         pointer-events:none; font-weight:900; color:#fff; text-shadow:0 2px 4px #000; }
+  #taskbarWrap { flex:1; height:26px; background:#0009; border:3px solid #ffffff44; border-radius:14px; overflow:hidden; position:relative; }
+  #taskbar { height:100%; width:0%; background:linear-gradient(#7dffb0,#22c55e); transition:width .35s; }
+  #taskbarWrap span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:15px; }
+  #hearts { font-size:22px; letter-spacing:2px; }
+  #sndBtn { pointer-events:auto; font-size:22px; width:40px; height:40px; border-radius:50%;
+            background:#ffffff1a; border:2px solid #ffffff44; display:flex; align-items:center; justify-content:center; }
+
+  #roomName { position:fixed; top:56px; left:0; right:0; text-align:center; color:#cfe6ff; font-size:16px;
+              font-weight:900; letter-spacing:3px; text-shadow:0 2px 4px #000; z-index:10; pointer-events:none; }
+  #toast { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:30; pointer-events:none;
+           font-size:8vmin; font-weight:900; color:#ffe066; text-shadow:0 0 20px #f80,0 4px 0 #000; opacity:0; transition:opacity .25s; }
+  #toast.small { font-size:4vmin; top:16%; }
+
+  /* ---------- controls ---------- */
+  #stickZone { position:fixed; left:0; bottom:0; width:52%; height:62%; z-index:12; }
+  #stickBase { position:absolute; width:150px; height:150px; border-radius:50%; background:#ffffff18; border:4px solid #ffffff33; display:none; }
+  #stickKnob { position:absolute; width:70px; height:70px; border-radius:50%; background:#ffffff5c; border:4px solid #fff9; display:none; }
+
+  #actionBtns { position:fixed; right:18px; bottom:22px; z-index:12; display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
+  .abtn { width:110px; height:110px; border-radius:50%; border:5px solid #ffffff55; font-size:17px; font-weight:900;
+          color:#fff; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.1;
+          background:#ffffff1a; text-shadow:0 2px 3px #000; }
+  .abtn.on { background:linear-gradient(#ffe066,#f5a524); color:#3a2000; border-color:#fff; text-shadow:none; }
+  .abtn.punch { width:92px; height:92px; font-size:15px; }
+  .abtn.punch.on { background:linear-gradient(#ff8a8a,#e02424); color:#fff; border-color:#fff; text-shadow:0 2px 3px #0008; }
+
+  /* ---------- math popup ---------- */
+  #mathBox { position:fixed; inset:0; z-index:40; background:#040814f2; display:none; flex-direction:column;
+             align-items:center; justify-content:center; padding:14px; overflow-y:auto; touch-action:pan-y; }
+  #mathBox.compact { justify-content:flex-start; padding-top:8px; }
+  #mathBox.compact #question { font-size:8vmin; margin-bottom:12px; }
+  #mathBox.compact .ans { padding:12px 0; font-size:6vmin; }
+  #mathBox.compact #mathTimer { margin-bottom:8px; }
+  #mathTitle { color:#8fe6ff; font-size:4.6vmin; font-weight:900; letter-spacing:2px; margin-bottom:6px; text-align:center; }
+  #mathTimer { height:12px; width:80%; max-width:420px; background:#ffffff22; border-radius:8px; overflow:hidden; margin-bottom:14px; }
+  #mathTimerFill { height:100%; width:100%; background:linear-gradient(#ffe066,#f5a524); }
+  #question { color:#fff; font-size:16vmin; font-weight:900; margin-bottom:22px; text-shadow:0 0 24px #39f; }
+  #answers { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; max-width:460px; }
+  .ans { background:linear-gradient(#5ec6ff,#1e86d8); color:#02223c; border:none; border-radius:20px; padding:22px 0;
+         font-size:9vmin; font-weight:900; box-shadow:0 6px 0 #12578f; }
+  .ans:active { transform:translateY(3px); box-shadow:0 3px 0 #12578f; }
+  .ans.good { background:linear-gradient(#7dffb0,#22c55e); box-shadow:0 6px 0 #0c6b3c; }
+  .ans.bad  { background:linear-gradient(#ff9a9a,#e02424); box-shadow:0 6px 0 #7d1010; color:#fff; }
+  #mathBox.times #mathTitle { color:#8affc0; }
+  #mathBox.times #question { text-shadow:0 0 24px #22c55e; }
+  #mathBox.times .ans { background:linear-gradient(#7dffb0,#22c55e); color:#04240f; box-shadow:0 6px 0 #0c6b3c; }
+  #mathBox.times .ans.bad { background:linear-gradient(#ff9a9a,#e02424); box-shadow:0 6px 0 #7d1010; color:#fff; }
+  #btnHint { display:none; margin-top:18px; background:linear-gradient(#ffe066,#f5a524); color:#3a2000;
+             border:none; border-radius:18px; padding:16px 34px; font-size:5vmin; font-weight:900; box-shadow:0 6px 0 #a86a06; }
+  #btnHint:active { transform:translateY(3px); box-shadow:0 3px 0 #a86a06; }
+  #hintBox { display:none; margin-top:14px; background:#ffffff14; border:3px solid #ffe06655; border-radius:18px;
+             padding:14px 18px; max-width:460px; width:100%; max-height:38vh; overflow:auto; }
+  .hintLead { color:#ffe066; font-size:3.6vmin; font-weight:900; text-align:center; line-height:1.4; }
+  .table { display:flex; flex-direction:column; gap:4px; align-items:center; margin:10px 0; }
+  .trow { color:#dbe7ff; font-size:4vmin; font-weight:800; font-variant-numeric:tabular-nums;
+          background:#ffffff10; border-radius:8px; padding:3px 16px; min-width:190px; text-align:center; }
+  .trow b { color:#7dffb0; }
+  .trow.me { background:#ffe06633; color:#ffe066; border:2px solid #ffe06699; }
+  .trow.me b { color:#ffe066; }
+  .hintSum { color:#fff; font-size:4.4vmin; font-weight:900; text-align:center; margin-bottom:8px; }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hearts">❤️❤️❤️</div>
+  <div id="taskbarWrap"><div id="taskbar"></div><span id="taskText">0 / 16 JOBS</span></div>
+  <div id="sndBtn">🔊</div>
+</div>
+<div id="roomName" class="hidden"></div>
+<div id="toast"></div>
+
+<div id="stickZone" class="hidden">
+  <div id="stickBase"></div><div id="stickKnob"></div>
+</div>
+
+<div id="actionBtns" class="hidden">
+  <div class="abtn punch" id="btnPunch">MATH<br>PUNCH</div>
+  <div class="abtn" id="btnUse">USE</div>
+</div>
+
+<div id="mathBox">
+  <div id="mathTitle">FIX THE WIRES</div>
+  <div id="mathTimer"><div id="mathTimerFill"></div></div>
+  <div id="question">3 + 4</div>
+  <div id="answers"></div>
+  <button id="btnHint">💡 HINT</button>
+  <div id="hintBox"></div>
+</div>
+
+<div id="gameBox">
+  <div id="gameTitle">TIC-TAC-TOE</div>
+  <div id="gameSub"></div>
+  <div id="tttGrid"></div>
+  <div id="rpsRow"></div>
+  <div id="gameMsg"></div>
+  <button id="gameQuit">GIVE UP</button>
+</div>
+
+<div class="screen" id="startScreen">
+  <h1>MATH <span>IMPOSTOR</span></h1>
+  <div class="sub">Do all 16 jobs on the ship.<br>There is only <b>ONE</b> Impostor.<br>He looks EXACTLY like you.<br><small>Tap PLAY and you might BE him!</small></div>
+  <div class="rules">
+    👍 Slide your LEFT thumb to walk<br>
+    ⭐ Stand on a glowing spot, tap <b>USE</b><br>
+    🔵 Blue spot = plus and minus, all the way to 100<br>
+    🟢 Green spot = times tables — tap <b>💡 HINT</b> and the clock stops<br>
+    🟠 Orange spot = BEAT THE IMPOSTOR at a game<br>
+    👊 Impostor close? Tap <b>MATH PUNCH</b> to freeze him<br>
+    🌑 The ship is DARK — you only see around you<br>
+    ⚡ Find the lightning bolt: lights on for 10 seconds!<br>
+    ❤️ He catches you 3 times, you lose
+  </div>
+  <button class="btn" id="playBtn">PLAY</button>
+  <button class="btn red" id="impBtn">BE THE IMPOSTOR</button>
+</div>
+
+<div id="lobbyScreen" class="hidden">
+  <div class="lobbyTop">
+    <div class="lobbyTitle">WAITING ROOM</div>
+    <div id="lobbyCount">1 PLAYER IN THE ROOM</div>
+    <div class="lobbyHint">Robots are joining… dress up your bean while you wait!</div>
+  </div>
+  <div class="lobbyPanel">
+    <div class="pickLabel">YOUR COLOR</div>
+    <div id="colorRow" class="row"></div>
+    <div class="pickLabel">YOUR HAT</div>
+    <div id="hatRow" class="row"></div>
+    <div class="pickLabel">YOUR CLOTHES</div>
+    <div id="fitRow" class="row"></div>
+    <div class="lobbyBtns">
+      <button class="btn" id="lobbyStart">START GAME</button>
+      <button class="btn red" id="lobbyImp">BE THE IMPOSTOR</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen hidden" id="roleScreen">
+  <h1 id="roleTitle">YOU ARE A CREWMATE</h1>
+  <div class="sub" id="roleText"></div>
+  <button class="btn" id="roleGo">GO!</button>
+</div>
+
+<div class="screen hidden" id="endScreen">
+  <h1 id="endTitle">YOU WIN!</h1>
+  <div class="sub" id="endText">All the math jobs are done!</div>
+  <button class="btn blue" id="againBtn">PLAY AGAIN</button>
+  <button class="btn red" id="againImpBtn">BE THE IMPOSTOR</button>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   1. THE SHIP  — drawn from the map
+   ========================================================= */
+const ROOMS = [
+  {n:"UPPER ENGINE", x: 60, y: 60,  w:280, h:230},
+  {n:"",             x:300, y:270,  w: 90, h:300},  // engine hallway
+  {n:"LOWER ENGINE", x: 60, y:540,  w:280, h:230},
+  {n:"",             x:340, y:150,  w:230, h: 90},  // top hallway
+  {n:"CAFETERIA",    x:570, y: 50,  w:430, h:310},
+  {n:"",             x:700, y:355,  w: 90, h: 40},  // cafe -> electrical
+  {n:"",             x:940, y:355,  w: 90, h: 40},  // cafe -> admin
+  {n:"STORAGE",      x:390, y:390,  w:220, h:200},
+  {n:"",             x:600, y:450,  w: 40, h: 80},  // storage -> electrical
+  {n:"ELECTRICAL",   x:630, y:390,  w:250, h:180},
+  {n:"",             x:870, y:450,  w: 40, h: 80},  // electrical -> admin
+  {n:"ADMIN",        x:900, y:390,  w:200, h:180},
+  {n:"",             x:340, y:700,  w:580, h: 90},  // bottom hallway
+  {n:"",             x:240, y:690,  w:130, h:100},  // lower engine -> bottom hall
+  {n:"",             x:450, y:570,  w: 90, h:140},  // storage -> bottom hall
+  {n:"REACTOR",      x:830, y:610,  w:270, h:200},
+];
+const VENTS = [ {x:180,y:170}, {x:180,y:650}, {x:700,y:120}, {x:1000,y:470}, {x:960,y:710} ];
+
+// kind: "easy" = plus and minus  |  "times" = times tables (has a HINT button)
+const TASKS = [
+  {id:0,  label:"SNACK MACHINE",  x:640,  y:150, kind:"easy"},
+  {id:1,  label:"WASH THE TABLES",x:900,  y:150, kind:"easy"},
+  {id:2,  label:"TRASH CHUTE",    x:760,  y:300, kind:"times"},
+  {id:3,  label:"START ENGINE",   x:270,  y:110, kind:"easy"},
+  {id:4,  label:"OIL THE GEARS",  x:110,  y:250, kind:"times"},
+  {id:5,  label:"FILL THE FUEL",  x:270,  y:590, kind:"easy"},
+  {id:6,  label:"CHECK PIPES",    x:110,  y:735, kind:"easy"},
+  {id:7,  label:"FIX THE WIRES",  x:710,  y:460, kind:"easy"},
+  {id:8,  label:"POWER BOXES",    x:820,  y:515, kind:"times"},
+  {id:9,  label:"SWIPE THE CARD", x:975,  y:445, kind:"easy"},
+  {id:10, label:"COUNT THE CREW", x:1020, y:520, kind:"times"},
+  {id:11, label:"COUNT BOXES",    x:470,  y:460, kind:"easy"},
+  {id:12, label:"COOL REACTOR",   x:875,  y:655, kind:"easy"},
+  {id:13, label:"REACTOR CODE",   x:1055, y:775, kind:"times"},
+  // beat the Impostor at these two or they don't count
+  {id:14, label:"TIC-TAC-TOE",    x:545,  y:430, kind:"ttt"},
+  {id:15, label:"ROCK PAPER",     x:640,  y:300, kind:"rps"},
+];
+
+// decorations — they make the ship look like the drawing (you can walk through them)
+const PROPS = [
+  {t:"table", x:665, y:130}, {t:"table", x:790, y:120}, {t:"table", x:700, y:230},
+  {t:"table", x:870, y:230}, {t:"table", x:930, y:100},
+  {t:"button", x:790, y:210},
+  {t:"engine", x:175, y:185}, {t:"engine", x:175, y:665},
+  {t:"panel", x:690, y:430}, {t:"panel", x:760, y:430}, {t:"panel", x:830, y:430},
+  {t:"crate", x:440, y:530}, {t:"crate", x:500, y:545}, {t:"crate", x:560, y:520},
+  {t:"crate", x:420, y:430},
+  {t:"desk",  x:960, y:490},
+  {t:"core",  x:975, y:710},
+];
+
+const BEAN_COLORS = ["#ff4d4d","#4d94ff","#4dff88","#ffd24d","#c04dff","#ff8ad1","#3ee0e0","#ff9a3c",
+                     "#ffffff","#5a6480","#8b5a2b","#b6ff4d"];
+const HATS = ["none","cap","party","crown","tophat","flower","horns","antenna","bow"];
+const HAT_NAMES = {none:"NO HAT", cap:"CAP", party:"PARTY", crown:"CROWN", tophat:"TOP HAT",
+                   flower:"FLOWER", horns:"HORNS", antenna:"ANTENNA", bow:"BOW"};
+const FITS = ["none","sweater","polo","jacket","hoodie","stripes","overalls","suit","scarf"];
+const FIT_NAMES = {none:"NOTHING", sweater:"SWEATER", polo:"POLO SHIRT", jacket:"JACKET",
+                   hoodie:"HOODIE", stripes:"STRIPES", overalls:"OVERALLS", suit:"SUIT", scarf:"SCARF"};
+const ROBO_NAMES = ["BEEP","BOLT","ZIP","NUT","COG","WIRE","CHIP","GIZMO","RIVET","SPARK"];
+const look = { c:"#ff4d4d", hat:"cap", fit:"sweater" };   // what YOUR bean looks like
+const R = 15;                       // bean radius
+const SPEED = 175;                  // player speed (px per second)
+
+/* =========================================================
+   2. SETUP
+   ========================================================= */
+const cvs = document.getElementById("game");
+const ctx = cvs.getContext("2d");
+let VW = 0, VH = 0;
+
+const fogCvs = document.createElement("canvas");
+const fctx = fogCvs.getContext("2d");
+let DPR = 1;
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  cvs.width = VW * DPR; cvs.height = VH * DPR;
+  cvs.style.width = VW + "px"; cvs.style.height = VH + "px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  fogCvs.width = cvs.width; fogCvs.height = cvs.height;
+}
+window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", ()=>setTimeout(resize,150));
+resize();
+
+const $ = id => document.getElementById(id);
+
+/* =========================================================
+   3. WALKING AND WALLS
+   ========================================================= */
+function inRoom(x, y){
+  for (const r of ROOMS)
+    if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) return r;
+  return null;
+}
+function canStand(x, y){
+  // all four sides of the bean must be inside the ship
+  return inRoom(x - R, y - R) && inRoom(x + R, y - R) &&
+         inRoom(x - R, y + R) && inRoom(x + R, y + R);
+}
+function roomAt(x, y){
+  const r = inRoom(x, y);
+  return (r && r.n) ? r.n : "";
+}
+/* ---- room map, so nobody ever gets stuck in a corner ---- */
+const ADJ = ROOMS.map(()=>[]);        // which rooms connect to which
+const DOOR = {};                      // DOOR["i,j"] = the spot in the doorway between them
+const NEXT = ROOMS.map(()=>[]);       // NEXT[from][to] = the room to walk into next
+
+(function buildMap(){
+  for (let i=0;i<ROOMS.length;i++){
+    for (let j=i+1;j<ROOMS.length;j++){
+      const a = ROOMS[i], b = ROOMS[j];
+      const x1 = Math.max(a.x, b.x), x2 = Math.min(a.x+a.w, b.x+b.w);
+      const y1 = Math.max(a.y, b.y), y2 = Math.min(a.y+a.h, b.y+b.h);
+      if (x2 < x1 || y2 < y1) continue;                 // not touching at all
+      if ((x2-x1) < 34 && (y2-y1) < 34) continue;       // gap too skinny to walk through
+      ADJ[i].push(j); ADJ[j].push(i);
+      const d = {x:(x1+x2)/2, y:(y1+y2)/2};
+      DOOR[i+","+j] = d; DOOR[j+","+i] = d;
+    }
+  }
+  for (let s=0;s<ROOMS.length;s++){                     // shortest path from every room
+    const prev = new Array(ROOMS.length).fill(-1), q = [s];
+    prev[s] = s;
+    while (q.length){
+      const c = q.shift();
+      for (const n of ADJ[c]) if (prev[n] === -1){ prev[n] = c; q.push(n); }
+    }
+    for (let t=0;t<ROOMS.length;t++){                   // walk the path back to the first hop
+      let cur = t;
+      if (prev[cur] === -1){ NEXT[s][t] = -1; continue; }
+      while (prev[cur] !== s && prev[cur] !== cur) cur = prev[cur];
+      NEXT[s][t] = (t === s) ? s : cur;
+    }
+  }
+})();
+
+// rooms overlap in the doorways, so pick the one we are DEEPEST inside
+function roomIndexAt(x, y){
+  let best = -1, deep = -1;
+  for (let i=0;i<ROOMS.length;i++){
+    const r = ROOMS[i];
+    if (x <= r.x || x >= r.x+r.w || y <= r.y || y >= r.y+r.h) continue;
+    const d = Math.min(x-r.x, r.x+r.w-x, y-r.y, r.y+r.h-y);
+    if (d > deep){ deep = d; best = i; }
+  }
+  return best;
+}
+// where should I step next to get from (x,y) to (gx,gy)?
+function stepTarget(x, y, gx, gy){
+  const a = roomIndexAt(x,y), b = roomIndexAt(gx,gy);
+  if (a < 0 || b < 0 || a === b) return {x:gx, y:gy};
+  const n = NEXT[a][b];
+  if (n < 0 || n === a) return {x:gx, y:gy};
+  const d = DOOR[a+","+n];
+  if (!d) return {x:gx, y:gy};
+  // aim a little PAST the doorway, into the next room, so we never park on the threshold
+  const r = ROOMS[n];
+  const cx = r.x + r.w/2, cy = r.y + r.h/2;
+  const len = Math.hypot(cx-d.x, cy-d.y) || 1;
+  const px = d.x + (cx-d.x)/len*26, py = d.y + (cy-d.y)/len*26;
+  return canStand(px, py) ? {x:px, y:py} : d;
+}
+
+// how far inside a room a point is — small numbers mean "wedged in a doorway"
+function roomDepth(x, y){
+  let deep = -1;
+  for (const r of ROOMS){
+    if (x <= r.x || x >= r.x+r.w || y <= r.y || y >= r.y+r.h) continue;
+    deep = Math.max(deep, Math.min(x-r.x, r.x+r.w-x, y-r.y, r.y+r.h-y));
+  }
+  return deep;
+}
+// only ever aim at somewhere comfortably inside a room, never a doorway sliver
+function randomSpot(){
+  for (let i=0;i<400;i++){
+    const r = ROOMS[Math.floor(Math.random()*ROOMS.length)];
+    const x = r.x + 30 + Math.random()*(r.w-60);
+    const y = r.y + 30 + Math.random()*(r.h-60);
+    if (canStand(x,y) && roomDepth(x,y) >= 24) return {x,y};
+  }
+  return {x: ROOMS[4].x + ROOMS[4].w/2, y: ROOMS[4].y + ROOMS[4].h/2};
+}
+
+/* =========================================================
+   3b. SOUND  (no sound files — the browser makes every beep itself)
+   ========================================================= */
+let ac = null, sfxOn = true;
+function audioOn(){
+  if (!ac){ const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
+  if (ac && ac.state === "suspended") ac.resume();
+}
+// one beep. f2 slides the pitch, delay waits before playing
+function beep(f, dur, type, vol, f2, delay){
+  if (!sfxOn || !ac) return;
+  const t = ac.currentTime + (delay || 0);
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "square";
+  o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20,f2), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol || 0.14, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t); o.stop(t + dur + 0.03);
+}
+function tune(notes, type, vol, gap){
+  notes.forEach((n,i)=> beep(n, gap*1.6, type||"triangle", vol||0.13, null, i*gap));
+}
+const sfx = {
+  tap:    ()=> beep(700, 0.06, "square", 0.10),
+  good:   ()=> tune([523,659,784], "triangle", 0.14, 0.09),
+  ding:   ()=> tune([784,1047,1319], "triangle", 0.15, 0.08),
+  bad:    ()=> beep(200, 0.28, "sawtooth", 0.12, 90),
+  zap:    ()=>{ beep(1100, 0.22, "square", 0.15, 70); beep(300, 0.3, "sawtooth", 0.10, 60, 0.05); },
+  freeze: ()=> tune([1200,1600,2000], "sine", 0.12, 0.07),
+  bolt:   ()=>{ beep(400, 0.3, "sine", 0.16, 1400); tune([1047,1319,1568,2093], "triangle", 0.12, 0.07); },
+  dark:   ()=> beep(240, 0.55, "sine", 0.16, 70),
+  hurt:   ()=>{ beep(420, 0.16, "square", 0.16, 160); beep(420, 0.16, "square", 0.16, 160, 0.2); },
+  vent:   ()=> beep(180, 0.3, "sine", 0.14, 900),
+  win:    ()=> tune([523,659,784,1047,1319], "triangle", 0.16, 0.13),
+  lose:   ()=> tune([494,415,349,262], "sawtooth", 0.13, 0.17),
+  step:   ()=> beep(150, 0.045, "sine", 0.05),
+  thump:  (hard)=> beep(hard?90:70, 0.14, "sine", hard?0.20:0.13, 45),
+};
+["touchstart","mousedown","keydown"].forEach(ev =>
+  window.addEventListener(ev, audioOn, {once:false, passive:true}));
+
+/* =========================================================
+   4. GAME STATE
+   ========================================================= */
+let player, bots, impostor, bodies, done, hearts, running, camX, camY, tNow, popupOpen,
+    punchReady, endedAs, role, zapped, crewTimer, ZAP_GOAL = 4,
+    bolt, boltWait, power, zoomCur = 2.2;
+
+const VISION = 165;          // how far you can see in the dark
+const POWER_TIME = 10;       // lightning bolt lasts this many seconds
+const BOLT_WAIT  = 15;       // then a new bolt shows up somewhere else after this long
+
+function newBolt(){
+  for (let i=0;i<200;i++){
+    const s = randomSpot();
+    if (Math.hypot(s.x-player.x, s.y-player.y) > 260) return s;   // never right on top of you
+  }
+  return randomSpot();
+}
+
+// role: "crew" = you do the math jobs   |   "imp" = YOU are the one Math Impostor
+// There is only ever ONE impostor in the game.
+function newGame(forceRole){
+  role = forceRole || (Math.random() < 1/6 ? "imp" : "crew");   // with friends: a 1-in-6 chance
+  const colors = BEAN_COLORS.filter(c => c !== look.c).sort(()=>Math.random()-0.5);
+  const rHat = ()=> HATS[Math.floor(Math.random()*HATS.length)];
+  const rFit = ()=> FITS[Math.floor(Math.random()*FITS.length)];
+  player = {x:700, y:200, c:look.c, hat:look.hat, fit:look.fit, step:0, dir:1, hurt:0};
+
+  bots = [];
+  const crewCount = role === "imp" ? 6 : 5;   // 6 crewmates + you the impostor  |  5 crew + 1 impostor bot
+  for (let i=0;i<crewCount;i++){
+    const s = randomSpot();
+    bots.push({x:s.x, y:s.y, c:colors[i], hat:rHat(), fit:rFit(), hp:2, flee:0,
+               tx:s.x, ty:s.y, step:0, dir:1, wait:0});
+  }
+
+  if (role === "crew"){
+    const s = randomSpot();
+    impostor = {x:s.x, y:s.y, c:colors[6], hat:rHat(), fit:rFit(), tx:s.x, ty:s.y, step:0, dir:1,
+                frozen:0, ventCool:4, wait:0, jam:0, giveUp:0};
+  } else {
+    impostor = null;                          // you're it — nobody else is
+  }
+
+  bodies = [];
+  power = 0; boltWait = 0;
+  bolt = newBolt();
+  done = new Set();
+  zapped = 0;
+  crewTimer = 10;                             // seconds until the crew finishes their next job
+  hearts = 3;
+  punchReady = true;
+  popupOpen = false;
+  endedAs = null;
+  running = false;                            // waits on the role screen
+  camX = player.x; camY = player.y;
+  drawHud();
+}
+
+/* =========================================================
+   5. TOUCH JOYSTICK
+   ========================================================= */
+const stickZone = $("stickZone"), stickBase = $("stickBase"), stickKnob = $("stickKnob");
+let stickId = null, stickOX = 0, stickOY = 0, moveX = 0, moveY = 0;
+
+function stickStart(e){
+  const t = e.changedTouches ? e.changedTouches[0] : e;
+  stickId = t.identifier !== undefined ? t.identifier : "mouse";
+  const rect = stickZone.getBoundingClientRect();
+  stickOX = t.clientX - rect.left; stickOY = t.clientY - rect.top;
+  stickBase.style.display = stickKnob.style.display = "block";
+  stickBase.style.left = (stickOX-75)+"px"; stickBase.style.top = (stickOY-75)+"px";
+  stickKnob.style.left = (stickOX-35)+"px"; stickKnob.style.top = (stickOY-35)+"px";
+  e.preventDefault();
+}
+function stickMove(e){
+  if (stickId === null) return;
+  const list = e.changedTouches || [e];
+  for (const t of list){
+    const id = t.identifier !== undefined ? t.identifier : "mouse";
+    if (id !== stickId) continue;
+    const rect = stickZone.getBoundingClientRect();
+    let dx = (t.clientX - rect.left) - stickOX;
+    let dy = (t.clientY - rect.top)  - stickOY;
+    const d = Math.hypot(dx,dy) || 1;
+    const max = 62;
+    const k = Math.min(d, max);
+    const nx = dx/d, ny = dy/d;
+    stickKnob.style.left = (stickOX + nx*k - 35)+"px";
+    stickKnob.style.top  = (stickOY + ny*k - 35)+"px";
+    const power = Math.min(d/max, 1);
+    moveX = nx*power; moveY = ny*power;
+  }
+  e.preventDefault();
+}
+function stickEnd(e){
+  stickId = null; moveX = moveY = 0;
+  stickBase.style.display = stickKnob.style.display = "none";
+}
+stickZone.addEventListener("touchstart", stickStart, {passive:false});
+stickZone.addEventListener("touchmove",  stickMove,  {passive:false});
+stickZone.addEventListener("touchend",   stickEnd);
+stickZone.addEventListener("touchcancel",stickEnd);
+stickZone.addEventListener("mousedown",  stickStart);
+window.addEventListener("mousemove", e=>{ if(stickId!==null) stickMove(e); });
+window.addEventListener("mouseup",   stickEnd);
+// keyboard, for testing on a laptop
+const keys = {};
+window.addEventListener("keydown", e=>keys[e.key.toLowerCase()]=true);
+window.addEventListener("keyup",   e=>keys[e.key.toLowerCase()]=false);
+
+/* =========================================================
+   6. MATH
+   ========================================================= */
+// kind: "easy" (+ and −), "times" (times tables), "punch" (quick + only)
+// seconds: minus gets extra thinking time, times tables get the most
+function makeProblem(kind){
+  let a, b, op, ans, seconds, hint = null;
+
+  if (kind === "times"){
+    a = [2,3,4,5,10][Math.floor(Math.random()*5)];
+    b = 1 + Math.floor(Math.random()*10);
+    op = "×"; ans = a*b; seconds = 30;
+    hint = {a, b};
+  } else if (kind === "punch"){
+    a = 1 + Math.floor(Math.random()*9);
+    b = 1 + Math.floor(Math.random()*9);
+    op = "+"; ans = a + b; seconds = 7;
+  } else {
+    // big numbers now — all the way up to 100
+    if (Math.random() < 0.5){                  // plus
+      a = 5 + Math.floor(Math.random()*80);            // 5 … 84
+      b = 5 + Math.floor(Math.random()*(96-a));        // keeps a + b under 100
+      op = "+"; ans = a + b; seconds = 26;
+    } else {                                   // minus — extra time to think
+      a = 25 + Math.floor(Math.random()*76);           // 25 … 100
+      b = 5 + Math.floor(Math.random()*(a-6));
+      op = "−"; ans = a - b; seconds = 34;
+    }
+  }
+
+  const set = new Set([ans]);
+  const spread = kind === "times" ? Math.max(a, 3) : (kind === "punch" ? 4 : 9);
+  while (set.size < 4){
+    const g = ans + (Math.floor(Math.random()*(spread*2+1)) - spread);
+    if (g >= 0 && g !== ans) set.add(g);
+  }
+  return { text:`${a} ${op} ${b}`, ans, seconds, hint, choices:[...set].sort(()=>Math.random()-0.5) };
+}
+
+const mathBox = $("mathBox"), answersEl = $("answers");
+let mathTimerRAF = null;
+
+// the real times table, counted up one step at a time
+function buildHint(a, b){
+  let rows = "";
+  for (let i=1;i<=a;i++){
+    const me = (i === a);
+    rows += `<div class="trow${me?' me':''}">${i} × ${b} = <b>${me ? "?" : i*b}</b></div>`;
+  }
+  return `<div class="hintLead">Count up by ${b}!</div>
+          <div class="table">${rows}</div>
+          <div class="hintSum">${Array(a).fill(b).join(" + ")} = ?</div>`;
+}
+
+function openMath(title, kind, onDone){
+  popupOpen = true;
+  const p = makeProblem(kind);
+  $("mathTitle").textContent = title;
+  $("question").textContent = p.text;
+  answersEl.innerHTML = "";
+  $("hintBox").style.display = "none";
+  $("hintBox").innerHTML = "";
+  $("btnHint").style.display = p.hint ? "block" : "none";
+  $("btnHint").textContent = "💡 HINT";
+  mathBox.classList.remove("compact");
+  mathBox.classList.toggle("times", kind === "times");
+  mathBox.style.display = "flex";
+
+  let over = false, hintOpen = false, pausedAt = 0, paused = 0;
+  const finish = (win)=>{
+    if (over) return; over = true;
+    cancelAnimationFrame(mathTimerRAF);
+    setTimeout(()=>{ mathBox.style.display="none"; popupOpen=false; onDone(win); }, 420);
+  };
+
+  p.choices.forEach(c=>{
+    const b = document.createElement("button");
+    b.className = "ans"; b.textContent = c;
+    b.onclick = ()=>{
+      if (over) return;
+      if (c === p.ans){ b.classList.add("good"); sfx.good(); finish(true); }
+      else { b.classList.add("bad"); b.disabled = true; sfx.bad(); }
+    };
+    answersEl.appendChild(b);
+  });
+
+  // HINT: the clock stops while you look, so take your time
+  $("btnHint").onclick = ()=>{
+    if (over || !p.hint) return;
+    hintOpen = !hintOpen;
+    if (hintOpen){
+      $("hintBox").innerHTML = buildHint(p.hint.a, p.hint.b);
+      $("hintBox").style.display = "block";
+      $("btnHint").textContent = "✖ CLOSE HINT";
+      mathBox.classList.add("compact");
+      pausedAt = performance.now();
+      setTimeout(()=>$("hintBox").scrollIntoView({block:"nearest", behavior:"smooth"}), 60);
+    } else {
+      $("hintBox").style.display = "none";
+      $("btnHint").textContent = "💡 HINT";
+      mathBox.classList.remove("compact");
+      paused += performance.now() - pausedAt;
+    }
+  };
+
+  const start = performance.now(), fill = $("mathTimerFill");
+  (function tick(){
+    const held = hintOpen ? performance.now() - pausedAt : 0;
+    const left = 1 - (performance.now() - start - paused - held)/(p.seconds*1000);
+    fill.style.width = Math.max(0,left)*100 + "%";
+    if (left <= 0) finish(false);
+    else mathTimerRAF = requestAnimationFrame(tick);
+  })();
+}
+
+/* =========================================================
+   6b. MINI-GAMES — you have to BEAT the Impostor to finish these
+   ========================================================= */
+const gameBox = $("gameBox");
+let miniDone = null;
+
+function openMini(kind, onDone){
+  popupOpen = true; miniDone = onDone;
+  gameBox.style.display = "flex";
+  $("tttGrid").style.display = kind === "ttt" ? "grid" : "none";
+  $("rpsRow").style.display  = kind === "rps" ? "flex" : "none";
+  if (kind === "ttt") startTTT(); else startRPS();
+}
+function closeMini(win){
+  gameBox.style.display = "none"; popupOpen = false;
+  const f = miniDone; miniDone = null;
+  if (f) f(win);
+}
+$("gameQuit").onclick = ()=>{ sfx.tap(); closeMini(false); };
+
+/* ---------------- tic-tac-toe ---------------- */
+let ttt = [];
+const TTT_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function tttWinner(b){
+  for (const [a,c,d] of TTT_LINES) if (b[a] && b[a] === b[c] && b[a] === b[d]) return b[a];
+  return b.every(v=>v) ? "draw" : null;
+}
+function startTTT(){
+  ttt = Array(9).fill("");
+  $("gameTitle").textContent = "TIC-TAC-TOE";
+  $("gameSub").innerHTML = "You are <b>X</b>. The Impostor is <b>O</b>.<br>You have to WIN — a tie doesn't count!";
+  $("gameMsg").textContent = "";
+  const g = $("tttGrid");
+  g.innerHTML = "";
+  for (let i=0;i<9;i++){
+    const c = document.createElement("div");
+    c.className = "cell";
+    c.onclick = ()=> tttTap(i);
+    g.appendChild(c);
+  }
+}
+function tttPaint(){
+  [...$("tttGrid").children].forEach((c,i)=>{
+    c.textContent = ttt[i];
+    c.className = "cell" + (ttt[i] === "X" ? " x" : ttt[i] === "O" ? " o" : "");
+  });
+}
+function tttTap(i){
+  if (ttt[i] || tttBusy) return;
+  ttt[i] = "X"; sfx.tap(); tttPaint();
+  let w = tttWinner(ttt);
+  if (w) return tttEnd(w);
+  tttBusy = true;
+  setTimeout(()=>{
+    const m = tttImpostorMove();
+    if (m >= 0) ttt[m] = "O";
+    tttPaint(); tttBusy = false;
+    const w2 = tttWinner(ttt);
+    if (w2) tttEnd(w2);
+  }, 420);
+}
+let tttBusy = false;
+function tttImpostorMove(){
+  const empty = ttt.map((v,i)=>v?-1:i).filter(i=>i>=0);
+  if (!empty.length) return -1;
+  // he plays smart only some of the time, so you can actually beat him
+  if (Math.random() < 0.4){
+    for (const who of ["O","X"])                       // win if he can, else block you
+      for (const [a,b,c] of TTT_LINES){
+        const line = [a,b,c], vals = line.map(i=>ttt[i]);
+        if (vals.filter(v=>v===who).length === 2 && vals.includes(""))
+          return line[vals.indexOf("")];
+      }
+    if (!ttt[4]) return 4;
+  }
+  return empty[Math.floor(Math.random()*empty.length)];
+}
+function tttEnd(w){
+  if (w === "X"){
+    $("gameMsg").innerHTML = "<span class='win'>YOU BEAT HIM! ⭐</span>";
+    sfx.win(); setTimeout(()=>closeMini(true), 1100);
+  } else {
+    $("gameMsg").innerHTML = w === "draw"
+      ? "<span class='lose'>TIE! That doesn't count. Again!</span>"
+      : "<span class='lose'>HE WON! Try again!</span>";
+    sfx.bad(); setTimeout(startTTT, 1300);
+  }
+}
+
+/* ---------------- rock paper scissors ---------------- */
+const RPS = [{k:"rock",e:"🪨",n:"ROCK"},{k:"paper",e:"📄",n:"PAPER"},{k:"scissors",e:"✂️",n:"SCISSORS"}];
+const RPS_BEATS = { rock:"scissors", paper:"rock", scissors:"paper" };
+let rpsMe = 0, rpsHim = 0, rpsBusy = false;
+
+function startRPS(){
+  rpsMe = 0; rpsHim = 0; rpsBusy = false;
+  $("gameTitle").textContent = "ROCK PAPER SCISSORS";
+  $("gameSub").innerHTML = "First to <b>2 wins</b> beats the Impostor.";
+  $("gameMsg").textContent = "";
+  const row = $("rpsRow");
+  row.innerHTML = "";
+  RPS.forEach(o=>{
+    const d = document.createElement("div");
+    d.className = "rps"; d.innerHTML = `<div class="big">${o.e}</div><div class="lbl">${o.n}</div>`;
+    d.onclick = ()=> rpsTap(o.k);
+    row.appendChild(d);
+  });
+  rpsScore();
+}
+function rpsScore(){
+  $("gameSub").innerHTML = `YOU <b>${rpsMe}</b> &nbsp;–&nbsp; <b>${rpsHim}</b> IMPOSTOR<br><small>First to 2 wins</small>`;
+}
+function rpsTap(mine){
+  if (rpsBusy) return;
+  rpsBusy = true; sfx.tap();
+  const his = RPS[Math.floor(Math.random()*3)].k;
+  const me = RPS.find(o=>o.k===mine), him = RPS.find(o=>o.k===his);
+  let line;
+  if (mine === his){ line = "TIE! Go again."; sfx.tap(); }
+  else if (RPS_BEATS[mine] === his){ rpsMe++;  line = "YOU WIN THAT ONE!"; sfx.good(); }
+  else { rpsHim++; line = "HE WINS THAT ONE!"; sfx.bad(); }
+  $("gameMsg").innerHTML = `${me.e} &nbsp;vs&nbsp; ${him.e}<br>${line}`;
+  rpsScore();
+  setTimeout(()=>{
+    if (rpsMe >= 2){
+      $("gameMsg").innerHTML = "<span class='win'>YOU BEAT HIM! ⭐</span>";
+      sfx.win(); setTimeout(()=>closeMini(true), 1000);
+    } else if (rpsHim >= 2){
+      $("gameMsg").innerHTML = "<span class='lose'>HE WON! Try again!</span>";
+      sfx.lose(); setTimeout(startRPS, 1300);
+    } else rpsBusy = false;
+  }, 900);
+}
+
+/* =========================================================
+   7. BUTTONS
+   ========================================================= */
+function nearestTask(){
+  let best = null, bd = 88;
+  for (const t of TASKS){
+    if (done.has(t.id)) continue;
+    const d = Math.hypot(t.x - player.x, t.y - player.y);
+    if (d < bd){ bd = d; best = t; }
+  }
+  return best;
+}
+function nearestBot(){
+  let best = null, bd = 62;
+  for (const b of bots){
+    const d = Math.hypot(b.x - player.x, b.y - player.y);
+    if (d < bd){ bd = d; best = b; }
+  }
+  return best;
+}
+function nearestVent(){
+  for (const v of VENTS) if (Math.hypot(v.x-player.x, v.y-player.y) < 46) return v;
+  return null;
+}
+function impostorClose(){
+  return impostor && Math.hypot(impostor.x-player.x, impostor.y-player.y) < 150;
+}
+
+$("btnUse").addEventListener("touchstart", useBtn, {passive:false});
+$("btnUse").addEventListener("click", useBtn);
+function useBtn(e){
+  if (e) e.preventDefault();
+  if (!running || popupOpen) return;
+  if (role === "imp") return doZap();
+  const t = nearestTask();
+  if (!t) { toast("GO TO A GLOWING SPOT"); return; }
+  const finish = win=>{
+    if (win){
+      done.add(t.id); drawHud(); toast("JOB DONE! ⭐"); sfx.ding();
+      if (done.size === TASKS.length) endGame(true);
+    } else toast("TRY IT AGAIN");
+  };
+  if (t.kind === "ttt" || t.kind === "rps") openMini(t.kind, finish);
+  else openMath(t.label + (t.kind==="times" ? "  ✖️" : ""), t.kind, finish);
+}
+function doZap(){
+  const b = nearestBot();
+  if (!b){ toast("GET CLOSER TO A CREWMATE"); return; }
+  if (!punchReady){ toast("ZAP IS CHARGING"); return; }
+  openMath(b.hp > 1 ? "MATH ZAP! ⚡" : "FINISH HIM! ⚡⚡", "punch", win=>{
+    if (win){
+      b.hp--;
+      if (b.hp > 0){                    // one zap is not enough — he runs away hurt
+        b.flee = 6; b.wait = 0; b.jam = 0;
+        sfx.zap(); toast("ZAP 1! HE'S RUNNING! ⚡");
+      } else {
+        bodies.push({x:b.x, y:b.y, c:b.c, hat:b.hat});
+        bots.splice(bots.indexOf(b), 1);
+        zapped++; drawHud(); sfx.zap(); toast("GOT HIM! ⚡⚡");
+        if (zapped >= ZAP_GOAL) endGame(true);
+      }
+    } else toast("HE GOT AWAY!");
+    punchReady = false;
+    setTimeout(()=>{ punchReady = true; }, 5000);
+  });
+}
+
+$("btnPunch").addEventListener("touchstart", punchBtn, {passive:false});
+$("btnPunch").addEventListener("click", punchBtn);
+function punchBtn(e){
+  if (e) e.preventDefault();
+  if (!running || popupOpen) return;
+  if (role === "imp"){                       // impostors sneak through vents
+    const v = nearestVent();
+    if (!v){ toast("STAND ON A VENT"); return; }
+    const others = VENTS.filter(o => o !== v);
+    const to = others[Math.floor(Math.random()*others.length)];
+    player.x = to.x; player.y = to.y; camX = to.x; camY = to.y;
+    toast("WHOOSH! 🕳️"); sfx.vent();
+    return;
+  }
+  if (!impostorClose()){ toast("HE IS TOO FAR AWAY"); return; }
+  if (!punchReady){ toast("PUNCH IS CHARGING"); return; }
+  openMath("MATH PUNCH! 👊", "punch", win=>{
+    if (win){ impostor.frozen = 9; toast("MATH BLAST! HE IS FROZEN ❄️"); sfx.freeze(); }
+    else { toast("MISSED!"); }
+    punchReady = false;
+    setTimeout(()=>{ punchReady = true; }, 9000);
+  });
+}
+
+/* =========================================================
+   8. MOVING THE BOTS
+   ========================================================= */
+// walks toward (o.tx, o.ty), going through doorways instead of into walls.
+// returns true when it has arrived (or is properly stuck)
+function walkToward(o, dt, speed){
+  // Pick a waypoint and COMMIT to it. Recomputing every frame made beans
+  // jitter left-and-right in doorways, because the answer kept flipping.
+  const key = Math.round(o.tx) + "," + Math.round(o.ty);
+  o.wpTTL = (o.wpTTL || 0) - dt;
+  if (!o.wp || o.wpKey !== key || o.wpTTL <= 0 ||
+      Math.hypot(o.wp.x-o.x, o.wp.y-o.y) < 22){
+    let g = stepTarget(o.x, o.y, o.tx, o.ty), guard = 0;
+    while (Math.hypot(g.x-o.x, g.y-o.y) < 22 && guard++ < 5 &&
+           !(g.x === o.tx && g.y === o.ty)){
+      g = stepTarget(g.x, g.y, o.tx, o.ty);
+    }
+    o.wp = g; o.wpKey = key; o.wpTTL = 1.1;
+  }
+  const goal = o.wp;
+  const dx = goal.x - o.x, dy = goal.y - o.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 10) return Math.hypot(o.tx-o.x, o.ty-o.y) < 26;
+
+  const vx = dx/d*speed*dt, vy = dy/d*speed*dt;
+  const ox = o.x, oy = o.y;
+  if (canStand(o.x+vx, o.y)) o.x += vx;
+  if (canStand(o.x, o.y+vy)) o.y += vy;
+
+  // slide along the wall if a corner is in the way — always the SAME way round,
+  // and remember it, so we don't wobble side to side
+  let gain = Math.hypot(o.x-ox, o.y-oy);
+  if (gain < speed*dt*0.4){
+    const first = o.slide || 1;
+    for (const s of [first, -first]){
+      const px = -dy/d*speed*dt*s, py = dx/d*speed*dt*s;
+      if (canStand(o.x+px, o.y+py)){
+        o.x += px; o.y += py; o.slide = s; gain = Math.hypot(o.x-ox, o.y-oy); break;
+      }
+    }
+  } else o.slide = 0;
+  o.step += gain*0.05;
+  if (Math.abs(o.x-ox) > 0.6) o.dir = (o.x-ox) > 0 ? 1 : -1;   // ignore tiny wiggles
+
+  // still didn't move? count it, and give up after a moment so we never freeze in a corner
+  o.jam = gain < 0.4 ? (o.jam||0) + dt : 0;
+  return o.jam > 0.7;
+}
+
+function updateBots(dt){
+  for (const b of bots){
+    if (b.flee > 0){                       // hurt: sprint away from the impostor
+      b.flee -= dt;
+      const dx = b.x - player.x, dy = b.y - player.y, d = Math.hypot(dx,dy) || 1;
+      b.tx = b.x + dx/d*300; b.ty = b.y + dy/d*300;
+      if (!canStand(b.tx, b.ty)){ const s = randomSpot(); b.tx = s.x; b.ty = s.y; }
+      if (walkToward(b, dt, 165)){ const s = randomSpot(); b.tx = s.x; b.ty = s.y; b.jam = 0; }
+      continue;
+    }
+    if (b.wait > 0){ b.wait -= dt; continue; }
+    const arrived = walkToward(b, dt, 105);
+    if (arrived){ const s = randomSpot(); b.tx = s.x; b.ty = s.y; b.jam = 0; b.wait = 0.4 + Math.random()*1.6; }
+  }
+
+  // YOU are the impostor: the crew keeps finishing jobs while you hunt
+  if (role === "imp"){
+    crewTimer -= dt;
+    if (crewTimer <= 0){
+      const left = TASKS.filter(t => !done.has(t.id));
+      if (left.length){
+        done.add(left[Math.floor(Math.random()*left.length)].id);
+        drawHud();
+        if (done.size === TASKS.length){ endGame(false); return; }
+      }
+      crewTimer = 7 + bots.length;          // fewer crewmates = slower jobs
+    }
+    return;
+  }
+
+  if (impostor.frozen > 0){ impostor.frozen -= dt; return; }
+  impostor.ventCool -= dt;
+
+  const dist = Math.hypot(player.x - impostor.x, player.y - impostor.y);
+  if (dist < 300 && impostor.giveUp <= 0){   // he saw you — chase! (slower than you)
+    impostor.tx = player.x; impostor.ty = player.y;
+    if (walkToward(impostor, dt, 118)){      // wedged? forget the chase for a bit and reroute
+      impostor.giveUp = 2.5; impostor.jam = 0;
+      const s = randomSpot(); impostor.tx = s.x; impostor.ty = s.y;
+    }
+  } else {
+    if (impostor.giveUp > 0) impostor.giveUp -= dt;
+    const stuck = walkToward(impostor, dt, 95);
+    if (stuck){ const s = randomSpot(); impostor.tx = s.x; impostor.ty = s.y; impostor.jam = 0; }
+    if (impostor.ventCool <= 0){         // sneak through a vent
+      const v = VENTS[Math.floor(Math.random()*VENTS.length)];
+      impostor.x = v.x; impostor.y = v.y;
+      impostor.ventCool = 12 + Math.random()*8;
+    }
+  }
+
+  if (dist < R*2 + 4 && player.hurt <= 0){
+    hearts--; player.hurt = 2.2; drawHud();
+    player.x = 700; player.y = 200;      // back to the Cafeteria
+    const s = randomSpot(); impostor.x = s.x; impostor.y = s.y;
+    if (hearts <= 0) endGame(false);
+    else { toast("HE GOT YOU! RUN!"); sfx.hurt(); }
+  }
+}
+
+/* =========================================================
+   9. DRAWING
+   ========================================================= */
+function drawHat(hat, dir){
+  if (!hat || hat === "none") return;
+  ctx.save();
+  if (hat === "cap"){
+    ctx.fillStyle = "#e03b3b";
+    ctx.beginPath(); ctx.arc(0,-19,11,Math.PI,0); ctx.fill();
+    ctx.fillRect(dir>0 ? 0 : -16, -20, 16, 4);
+  } else if (hat === "party"){
+    ctx.fillStyle = "#ffd24d";
+    ctx.beginPath(); ctx.moveTo(-10,-19); ctx.lineTo(0,-42); ctx.lineTo(10,-19); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ff5b5b";
+    ctx.beginPath(); ctx.arc(0,-43,4,0,7); ctx.fill();
+  } else if (hat === "crown"){
+    ctx.fillStyle = "#ffd24d";
+    ctx.beginPath(); ctx.moveTo(-12,-19); ctx.lineTo(-12,-31); ctx.lineTo(-6,-25); ctx.lineTo(0,-34);
+    ctx.lineTo(6,-25); ctx.lineTo(12,-31); ctx.lineTo(12,-19); ctx.closePath(); ctx.fill();
+  } else if (hat === "tophat"){
+    ctx.fillStyle = "#1c2033";
+    ctx.fillRect(-15,-22,30,4); ctx.fillRect(-9,-40,18,19);
+    ctx.fillStyle = "#e03b3b"; ctx.fillRect(-9,-27,18,4);
+  } else if (hat === "flower"){
+    ctx.fillStyle = "#3ee08a"; ctx.fillRect(-1,-28,2,10);
+    ctx.fillStyle = "#ff8ad1";
+    for (let i=0;i<5;i++){ const a = i/5*Math.PI*2;
+      ctx.beginPath(); ctx.arc(Math.cos(a)*7, -32+Math.sin(a)*7, 5, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#ffd24d"; ctx.beginPath(); ctx.arc(0,-32,4,0,7); ctx.fill();
+  } else if (hat === "horns"){
+    ctx.fillStyle = "#e03b3b";
+    ctx.beginPath(); ctx.moveTo(-11,-17); ctx.lineTo(-15,-32); ctx.lineTo(-4,-21); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(11,-17); ctx.lineTo(15,-32); ctx.lineTo(4,-21); ctx.closePath(); ctx.fill();
+  } else if (hat === "antenna"){
+    ctx.strokeStyle = "#bfe9ff"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0,-18); ctx.lineTo(0,-33); ctx.stroke();
+    ctx.fillStyle = "#3ee0e0"; ctx.beginPath(); ctx.arc(0,-36,5,0,7); ctx.fill();
+  } else if (hat === "bow"){
+    ctx.fillStyle = "#ff8ad1";
+    ctx.beginPath(); ctx.ellipse(-8,-22,7,5,0.4,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse( 8,-22,7,5,-0.4,0,7); ctx.fill();
+    ctx.fillStyle = "#e0559f"; ctx.beginPath(); ctx.arc(0,-22,3.5,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// clothes are drawn over the body, under the visor
+function drawFit(fit, color, dir){
+  if (!fit || fit === "none") return;
+  ctx.save();
+  // stay inside the bean's outline
+  ctx.beginPath();
+  ctx.moveTo(-14, 10); ctx.quadraticCurveTo(-17,-18, 0,-18);
+  ctx.quadraticCurveTo(14,-18, 14, 10);
+  ctx.quadraticCurveTo(14, 15, 0, 15);
+  ctx.quadraticCurveTo(-14, 15, -14, 10);
+  ctx.clip();
+
+  if (fit === "sweater"){
+    ctx.fillStyle = shade(color,-60); ctx.fillRect(-18,-4,36,22);
+    ctx.fillStyle = shade(color,-90); ctx.fillRect(-18,12,36,4);
+    ctx.fillRect(-18,-6,36,3);
+  } else if (fit === "polo"){
+    ctx.fillStyle = "#f4f7ff"; ctx.fillRect(-18,-6,36,24);
+    ctx.fillStyle = shade(color,-50);                       // collar
+    ctx.beginPath(); ctx.moveTo(dir*-2,-8); ctx.lineTo(dir*8,-8); ctx.lineTo(dir*3,0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#c8d4ea";
+    ctx.beginPath(); ctx.arc(dir*3, 2, 1.6, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(dir*3, 7, 1.6, 0, 7); ctx.fill();
+  } else if (fit === "jacket"){
+    ctx.fillStyle = "#2b3a6b"; ctx.fillRect(-18,-8,36,26);
+    ctx.fillStyle = "#8fa6e8"; ctx.fillRect(-1,-8,2,26);    // zip
+    ctx.fillStyle = "#1c2748"; ctx.fillRect(-18,-10,36,4);
+    ctx.fillStyle = "#8fa6e8"; ctx.fillRect(-14,4,4,4); ctx.fillRect(10,4,4,4);
+  } else if (fit === "hoodie"){
+    ctx.fillStyle = shade(color,-70); ctx.fillRect(-18,-4,36,22);
+    ctx.fillStyle = shade(color,-95);
+    ctx.beginPath(); ctx.arc(0,-6,13,0,Math.PI); ctx.fill();   // hood bunched at the neck
+    ctx.fillStyle = "#f4f7ff"; ctx.fillRect(-6,2,2,8); ctx.fillRect(4,2,2,8);
+  } else if (fit === "stripes"){
+    for (let i=-6;i<18;i+=8){ ctx.fillStyle = "#f4f7ff"; ctx.fillRect(-18,i,36,4); }
+  } else if (fit === "overalls"){
+    ctx.fillStyle = "#3a63b8"; ctx.fillRect(-12,0,24,18);
+    ctx.fillRect(-11,-9,4,10); ctx.fillRect(7,-9,4,10);
+    ctx.fillStyle = "#ffd24d"; ctx.fillRect(-11,-2,4,2); ctx.fillRect(7,-2,4,2);
+  } else if (fit === "suit"){
+    ctx.fillStyle = "#1c2033"; ctx.fillRect(-18,-6,36,24);
+    ctx.fillStyle = "#f4f7ff";
+    ctx.beginPath(); ctx.moveTo(-5,-7); ctx.lineTo(5,-7); ctx.lineTo(0,8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#e03b3b";
+    ctx.beginPath(); ctx.moveTo(-2.5,-5); ctx.lineTo(2.5,-5); ctx.lineTo(1.5,7); ctx.lineTo(-1.5,7); ctx.closePath(); ctx.fill();
+  } else if (fit === "scarf"){
+    ctx.fillStyle = "#e03b3b"; ctx.fillRect(-18,-6,36,7);
+    ctx.fillRect(dir>0 ? 4 : -9, -3, 5, 16);
+  }
+  ctx.restore();
+}
+
+function bean(x, y, color, step, dir, ghost, hat, fit){
+  ctx.save(); ctx.translate(x,y);
+  if (ghost) ctx.globalAlpha = 0.45;
+  const bob = Math.sin(step)*2;
+  // legs
+  ctx.fillStyle = shade(color,-40);
+  ctx.fillRect(-10, 8+Math.sin(step)*3, 8, 10);
+  ctx.fillRect(  2, 8-Math.sin(step)*3, 8, 10);
+  // body
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-14, 10+bob*0.2);
+  ctx.quadraticCurveTo(-17,-18, 0,-18);
+  ctx.quadraticCurveTo(14,-18, 14, 10+bob*0.2);
+  ctx.quadraticCurveTo(14, 15, 0, 15);
+  ctx.quadraticCurveTo(-14, 15, -14, 10+bob*0.2);
+  ctx.fill();
+  // backpack
+  ctx.fillStyle = shade(color,-30);
+  ctx.fillRect(dir>0 ? -20 : 13, -8, 7, 16);
+  drawFit(fit, color, dir);
+  // visor
+  ctx.fillStyle = "#bfe9ff";
+  ctx.beginPath(); ctx.ellipse(dir*3, -7, 9, 6, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ffffffcc";
+  ctx.beginPath(); ctx.ellipse(dir*5, -9, 3, 2, 0, 0, 7); ctx.fill();
+  drawHat(hat, dir);
+  ctx.restore();
+}
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1),16);
+  const cl = v => Math.max(0, Math.min(255, v));
+  return "#" + [ (n>>16)+amt, ((n>>8)&255)+amt, (n&255)+amt ]
+    .map(v=>cl(v).toString(16).padStart(2,"0")).join("");
+}
+
+function drawProps(){
+  for (const p of PROPS){
+    ctx.save(); ctx.translate(p.x, p.y);
+    if (p.t === "table"){                       // cafeteria table with 4 chairs
+      ctx.fillStyle = "#2f3f77";
+      for (const [cx,cy] of [[-28,0],[28,0],[0,-28],[0,28]]) ctx.fillRect(cx-9, cy-9, 18, 18);
+      ctx.fillStyle = "#41539a"; ctx.beginPath(); ctx.arc(0,0,20,0,7); ctx.fill();
+      ctx.strokeStyle = "#6c86d8"; ctx.lineWidth = 3; ctx.stroke();
+    } else if (p.t === "button"){               // the big emergency button
+      ctx.fillStyle = "#3a4a86"; ctx.beginPath(); ctx.arc(0,0,22,0,7); ctx.fill();
+      ctx.fillStyle = "#e03b3b"; ctx.beginPath(); ctx.arc(0,-3,14,0,7); ctx.fill();
+      ctx.fillStyle = "#ff8f8f"; ctx.beginPath(); ctx.arc(-4,-7,5,0,7); ctx.fill();
+    } else if (p.t === "engine"){               // engine block
+      ctx.fillStyle = "#33447f"; ctx.beginPath(); ctx.ellipse(0,0,60,44,0,0,7); ctx.fill();
+      ctx.strokeStyle = "#7d95e0"; ctx.lineWidth = 5; ctx.stroke();
+      ctx.fillStyle = "#8fe6ff"; ctx.beginPath(); ctx.ellipse(0,0,26,20,0,0,7); ctx.fill();
+      ctx.fillStyle = "#2a3a70";
+      for (let i=-1;i<2;i++) ctx.fillRect(-6+i*22, -46, 8, 14);
+    } else if (p.t === "panel"){                // wire panel
+      ctx.fillStyle = "#2b3a6b"; ctx.fillRect(-22,-16,44,32);
+      ctx.strokeStyle = "#6c86d8"; ctx.lineWidth = 2; ctx.strokeRect(-22,-16,44,32);
+      const wire = ["#ff5b5b","#ffe066","#5ec6ff"];
+      wire.forEach((w,i)=>{ ctx.strokeStyle = w; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-16, -8+i*8); ctx.lineTo(16, -8+i*8); ctx.stroke(); });
+    } else if (p.t === "crate"){                // storage boxes
+      ctx.fillStyle = "#3d4f8f"; ctx.fillRect(-20,-18,40,36);
+      ctx.strokeStyle = "#8fa6e8"; ctx.lineWidth = 3; ctx.strokeRect(-20,-18,40,36);
+      ctx.beginPath(); ctx.moveTo(-20,-18); ctx.lineTo(20,18);
+      ctx.moveTo(20,-18); ctx.lineTo(-20,18); ctx.stroke();
+    } else if (p.t === "desk"){                 // admin desk + card reader
+      ctx.fillStyle = "#33447f"; ctx.fillRect(-46,-14,92,28);
+      ctx.strokeStyle = "#7d95e0"; ctx.lineWidth = 3; ctx.strokeRect(-46,-14,92,28);
+      ctx.fillStyle = "#8fe6ff"; ctx.fillRect(24,-8,14,16);
+    } else if (p.t === "core"){                 // reactor core
+      const g = 0.5 + 0.5*Math.sin(tNow/300);
+      ctx.fillStyle = "#2a3a70"; ctx.beginPath(); ctx.arc(0,0,54,0,7); ctx.fill();
+      ctx.strokeStyle = "#7d95e0"; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = `rgba(120,235,255,${0.35+0.45*g})`;
+      ctx.beginPath(); ctx.arc(0,0,30+4*g,0,7); ctx.fill();
+      ctx.fillStyle = "#eaffff"; ctx.beginPath(); ctx.arc(0,0,12,0,7); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function draw(){
+  ctx.fillStyle = "#070a18"; ctx.fillRect(0,0,VW,VH);
+
+  // camera follows the bean, but keeps him on screen
+  camX += (player.x - camX)*0.12;
+  camY += (player.y - camY)*0.12;
+  // zoomed way in normally; the lightning bolt pulls the camera back a bit
+  const zoomBase = Math.max(1.7, Math.min(2.6, Math.min(VW,VH)/330));
+  const zoomWant = power > 0 ? zoomBase*0.66 : zoomBase;
+  zoomCur += (zoomWant - zoomCur) * 0.06;
+  const zoom = zoomCur;
+  ctx.save();
+  ctx.translate(VW/2, VH/2); ctx.scale(zoom,zoom); ctx.translate(-camX,-camY);
+
+  // walls first (rooms puffed out), then floors on top -> clean outline, open doorways
+  ctx.fillStyle = "#4a63b8";
+  for (const r of ROOMS) ctx.fillRect(r.x-6, r.y-6, r.w+12, r.h+12);
+  for (const r of ROOMS){
+    ctx.fillStyle = r.n ? "#1b2647" : "#151d38";
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+  }
+  // floor grid
+  ctx.strokeStyle = "#ffffff0d"; ctx.lineWidth = 1;
+  for (const r of ROOMS){
+    for (let gx = r.x; gx < r.x + r.w; gx += 40){
+      ctx.beginPath(); ctx.moveTo(gx, r.y); ctx.lineTo(gx, r.y+r.h); ctx.stroke();
+    }
+    for (let gy = r.y; gy < r.y + r.h; gy += 40){
+      ctx.beginPath(); ctx.moveTo(r.x, gy); ctx.lineTo(r.x+r.w, gy); ctx.stroke();
+    }
+  }
+  // room names
+  ctx.fillStyle = "#7f96d8"; ctx.font = "bold 16px sans-serif"; ctx.textAlign = "center";
+  for (const r of ROOMS) if (r.n) ctx.fillText(r.n, r.x + r.w/2, r.y + 26);
+
+  // vents
+  for (const v of VENTS){
+    ctx.fillStyle = "#2b3a6b"; ctx.fillRect(v.x-16, v.y-12, 32, 24);
+    ctx.strokeStyle = "#8fa6e8"; ctx.lineWidth = 2;
+    for (let i=-10;i<=10;i+=7){ ctx.beginPath(); ctx.moveTo(v.x+i, v.y-9); ctx.lineTo(v.x+i, v.y+9); ctx.stroke(); }
+  }
+
+  drawProps();
+
+  // task spots — BLUE = plus/minus, GREEN = times tables, ORANGE = beat the Impostor
+  const pulse = 0.5 + 0.5*Math.sin(tNow/260);
+  const SPOT = {
+    easy:  { ring:"90,190,255", label:"#8fd8ff", mark:"+"  },
+    times: { ring:"90,235,140", label:"#8affc0", mark:"×"  },
+    ttt:   { ring:"255,170,60", label:"#ffc978", mark:"#"  },
+    rps:   { ring:"255,170,60", label:"#ffc978", mark:"✊" },
+  };
+  for (const t of TASKS){
+    const isDone = done.has(t.id);
+    const s = SPOT[t.kind] || SPOT.easy;
+    ctx.fillStyle = isDone ? "#5a6a8f" : `rgba(${s.ring},${0.42+0.4*pulse})`;
+    ctx.beginPath(); ctx.arc(t.x, t.y, isDone ? 16 : 20+6*pulse, 0, 7); ctx.fill();
+    ctx.fillStyle = "#08131f"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText(isDone ? "✓" : s.mark, t.x, t.y+7);
+    ctx.fillStyle = isDone ? "#8fa6c8" : s.label;
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText(t.label, t.x, t.y + 38);
+    if (!isDone && (t.kind === "ttt" || t.kind === "rps")){
+      ctx.fillStyle = "#ffb347"; ctx.font = "bold 10px sans-serif";
+      ctx.fillText("BEAT THE IMPOSTOR", t.x, t.y + 51);
+    }
+  }
+
+  // zapped crewmates left lying around
+  for (const d of bodies){
+    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(0.5);
+    ctx.fillStyle = shade(d.c,-25);
+    ctx.beginPath(); ctx.ellipse(0, 4, 15, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#8fb0d8";
+    ctx.fillRect(-4,-14,8,12); ctx.fillRect(2,-20,6,10);
+    ctx.restore();
+    if (d.hat && d.hat !== "none"){ ctx.save(); ctx.translate(d.x+16, d.y+12); ctx.scale(0.8,0.8); drawHat(d.hat, 1); ctx.restore(); }
+  }
+
+  // beans
+  for (const b of bots){
+    bean(b.x, b.y, b.c, b.step, b.dir, false, b.hat, b.fit);
+    if (b.hp === 1){                       // hurt crewmate: needs one more zap
+      ctx.fillStyle = "#ff6b6b"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("💥", b.x, b.y - 26);
+    }
+  }
+  if (impostor){
+    bean(impostor.x, impostor.y, impostor.c, impostor.step, impostor.dir, impostor.frozen>0, impostor.hat, impostor.fit);
+    if (impostor.frozen > 0){
+      ctx.fillStyle = "#bfe9ff"; ctx.font = "bold 22px sans-serif";
+      ctx.fillText("❄", impostor.x, impostor.y - 28);
+    }
+  }
+  if (role === "imp"){                       // only YOU can see that you're the impostor
+    ctx.strokeStyle = `rgba(255,60,60,${0.45+0.35*Math.sin(tNow/200)})`;
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(player.x, player.y, 30, 0, 7); ctx.stroke();
+  }
+  if (player.hurt <= 0 || Math.floor(tNow/110) % 2 === 0)
+    bean(player.x, player.y, player.c, player.step, player.dir, false, player.hat, player.fit);
+  // little arrow so you never lose yourself
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.moveTo(player.x, player.y-34); ctx.lineTo(player.x-8, player.y-46); ctx.lineTo(player.x+8, player.y-46);
+  ctx.fill();
+
+  ctx.restore();
+
+  /* ---- the dark ---- */
+  const w2s = (wx, wy) => [VW/2 + (wx-camX)*zoom, VH/2 + (wy-camY)*zoom];
+  const [psx, psy] = w2s(player.x, player.y);
+
+  if (power <= 0){
+    const r = VISION * zoom;
+    fctx.setTransform(1,0,0,1,0,0);
+    fctx.clearRect(0,0,fogCvs.width,fogCvs.height);
+    fctx.fillStyle = "rgba(2,4,10,0.985)";
+    fctx.fillRect(0,0,fogCvs.width,fogCvs.height);
+    fctx.globalCompositeOperation = "destination-out";
+    const cx = psx*DPR, cy = psy*DPR, rr = r*DPR;
+    const g = fctx.createRadialGradient(cx,cy,rr*0.5, cx,cy,rr);
+    g.addColorStop(0,   "rgba(0,0,0,1)");
+    g.addColorStop(0.7, "rgba(0,0,0,0.75)");
+    g.addColorStop(1,   "rgba(0,0,0,0)");
+    fctx.fillStyle = g;
+    fctx.beginPath(); fctx.arc(cx,cy,rr,0,7); fctx.fill();
+    fctx.globalCompositeOperation = "source-over";
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(fogCvs,0,0); ctx.restore();
+  }
+
+  /* ---- the lightning bolt shines THROUGH the dark so you can find it ---- */
+  if (bolt){
+    const [bx, by] = w2s(bolt.x, bolt.y);
+    const far = Math.hypot(bolt.x-player.x, bolt.y-player.y) > VISION;
+    const flash = 0.6 + 0.4*Math.sin(tNow/180);
+    ctx.save();
+    ctx.globalAlpha = far ? 0.55*flash + 0.25 : 1;
+    ctx.translate(bx, by); ctx.scale(zoom*0.55, zoom*0.55);
+    ctx.fillStyle = `rgba(255,224,102,${0.16*flash})`;
+    ctx.beginPath(); ctx.arc(0,0,46,0,7); ctx.fill();
+    ctx.fillStyle = "#ffe066";
+    ctx.shadowColor = "#ffb700"; ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.moveTo(4,-24); ctx.lineTo(-14,4); ctx.lineTo(-2,4);
+    ctx.lineTo(-6,24); ctx.lineTo(14,-6); ctx.lineTo(1,-6);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---- countdown while the lights are on ---- */
+  if (power > 0){
+    ctx.fillStyle = "#ffe066"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("⚡ " + Math.ceil(power), VW/2, VH - 18);
+  }
+}
+
+/* =========================================================
+   9b. THE WAITING ROOM
+   ========================================================= */
+let lobbyOn = false, lobbyBots = [], lobbyJoin = 0, lobbyBob = 0;
+const LOBBY_W = 900, LOBBY_H = 520;
+
+function lobbySpot(){
+  return { x: 90 + Math.random()*(LOBBY_W-180), y: 130 + Math.random()*210 };
+}
+function addRoboBean(){
+  if (lobbyBots.length >= 7) return;
+  const s = lobbySpot();
+  const used = lobbyBots.map(b=>b.c).concat([look.c]);
+  const free = BEAN_COLORS.filter(c => !used.includes(c));
+  const name = ROBO_NAMES[lobbyBots.length % ROBO_NAMES.length];
+  lobbyBots.push({
+    x:s.x, y:s.y, tx:s.x, ty:s.y, step:0, dir:1, wait:0,
+    c: free.length ? free[Math.floor(Math.random()*free.length)] : "#8fa6e8",
+    hat: HATS[Math.floor(Math.random()*HATS.length)],
+    fit: FITS[Math.floor(Math.random()*FITS.length)],
+    name: "ROBO-" + name
+  });
+  sfx.ding();
+  toast(lobbyBots[lobbyBots.length-1].name + " JOINED!");
+  $("lobbyCount").textContent = (lobbyBots.length + 1) + " PLAYERS IN THE ROOM";
+}
+
+function updateLobby(dt){
+  lobbyBob += dt;
+  lobbyJoin -= dt;
+  if (lobbyJoin <= 0 && lobbyBots.length < 7){ addRoboBean(); lobbyJoin = 2.4; }
+  for (const b of lobbyBots){
+    if (b.wait > 0){ b.wait -= dt; continue; }
+    const dx = b.tx-b.x, dy = b.ty-b.y, d = Math.hypot(dx,dy);
+    if (d < 10){ const s = lobbySpot(); b.tx = s.x; b.ty = s.y; b.wait = 0.5 + Math.random()*2.2; continue; }
+    const sp = 70;
+    b.x += dx/d*sp*dt; b.y += dy/d*sp*dt;
+    b.step += sp*dt*0.05;
+    b.dir = dx > 0 ? 1 : -1;
+  }
+}
+
+function drawLobby(){
+  ctx.fillStyle = "#070a18"; ctx.fillRect(0,0,VW,VH);
+  const s = Math.min(VW/(LOBBY_W+90), (VH*0.56)/LOBBY_H);
+  ctx.save();
+  ctx.translate(VW/2, VH*0.42); ctx.scale(s,s); ctx.translate(-LOBBY_W/2, -LOBBY_H/2);
+
+  ctx.fillStyle = "#4a63b8"; ctx.fillRect(-8,-8,LOBBY_W+16,LOBBY_H+16);
+  ctx.fillStyle = "#1b2647"; ctx.fillRect(0,0,LOBBY_W,LOBBY_H);
+  ctx.strokeStyle = "#ffffff0d"; ctx.lineWidth = 1;
+  for (let g=0; g<LOBBY_W; g+=50){ ctx.beginPath(); ctx.moveTo(g,0); ctx.lineTo(g,LOBBY_H); ctx.stroke(); }
+  for (let g=0; g<LOBBY_H; g+=50){ ctx.beginPath(); ctx.moveTo(0,g); ctx.lineTo(LOBBY_W,g); ctx.stroke(); }
+
+  // a couch and a rug so it feels like a room
+  ctx.fillStyle = "#33447f"; ctx.fillRect(60, 60, 200, 46);
+  ctx.fillRect(LOBBY_W-260, 60, 200, 46);
+  ctx.strokeStyle = "#7d95e0"; ctx.lineWidth = 4;
+  ctx.strokeRect(60,60,200,46); ctx.strokeRect(LOBBY_W-260,60,200,46);
+  ctx.fillStyle = "#22305c";
+  ctx.beginPath(); ctx.ellipse(LOBBY_W/2, LOBBY_H-120, 250, 90, 0, 0, 7); ctx.fill();
+
+  for (const b of lobbyBots){
+    bean(b.x, b.y, b.c, b.step, b.dir, false, b.hat, b.fit);
+    ctx.fillStyle = "#9fb4e8"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(b.name, b.x, b.y + 32);
+  }
+
+  // YOU, big, in front
+  ctx.save();
+  ctx.translate(LOBBY_W/2, LOBBY_H - 110 + Math.sin(lobbyBob*2)*5);
+  ctx.scale(2.6, 2.6);
+  bean(0, 0, look.c, lobbyBob*2, 1, false, look.hat, look.fit);
+  ctx.restore();
+  ctx.fillStyle = "#ffe066"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("YOU", LOBBY_W/2, LOBBY_H - 20);
+
+  ctx.restore();
+}
+
+function openLobby(){
+  lobbyOn = true; running = false;
+  lobbyBots = []; lobbyJoin = 0.6;
+  show("startScreen", false); show("endScreen", false); show("roleScreen", false);
+  show("hud", false); show("roomName", false); show("stickZone", false); show("actionBtns", false);
+  $("lobbyCount").textContent = "1 PLAYER IN THE ROOM";
+  buildPickers();
+  show("lobbyScreen", true);
+}
+
+function buildPickers(){
+  const cw = $("colorRow");
+  if (!cw.children.length){
+    BEAN_COLORS.forEach(c=>{
+      const d = document.createElement("div");
+      d.className = "sw"; d.style.background = c;
+      d.onclick = ()=>{ look.c = c; sfx.tap(); markPicked(); };
+      cw.appendChild(d);
+    });
+    const hw = $("hatRow");
+    HATS.forEach(h=>{
+      const d = document.createElement("div");
+      d.className = "hw"; d.textContent = HAT_NAMES[h]; d.dataset.hat = h;
+      d.onclick = ()=>{ look.hat = h; sfx.tap(); markPicked(); };
+      hw.appendChild(d);
+    });
+    const fw = $("fitRow");
+    FITS.forEach(f=>{
+      const d = document.createElement("div");
+      d.className = "hw"; d.textContent = FIT_NAMES[f]; d.dataset.fit = f;
+      d.onclick = ()=>{ look.fit = f; sfx.tap(); markPicked(); };
+      fw.appendChild(d);
+    });
+  }
+  markPicked();
+}
+function markPicked(){
+  [...$("colorRow").children].forEach((d,i)=> d.classList.toggle("on", BEAN_COLORS[i] === look.c));
+  [...$("hatRow").children].forEach(d=> d.classList.toggle("on", d.dataset.hat === look.hat));
+  [...$("fitRow").children].forEach(d=> d.classList.toggle("on", d.dataset.fit === look.fit));
+}
+
+/* =========================================================
+   10. HUD
+   ========================================================= */
+function drawHud(){
+  const bar = $("taskbar");
+  if (role === "imp"){
+    $("hearts").textContent = "⚡".repeat(zapped) + "·".repeat(Math.max(0, ZAP_GOAL - zapped));
+    bar.style.background = "linear-gradient(#ff9a9a,#e02424)";
+    bar.style.width = done.size / TASKS.length * 100 + "%";
+    $("taskText").textContent = `CREW: ${done.size} / ${TASKS.length}  •  GOT ${zapped} / ${ZAP_GOAL}`;
+  } else {
+    $("hearts").textContent = "❤️".repeat(Math.max(0,hearts));
+    bar.style.background = "linear-gradient(#7dffb0,#22c55e)";
+    bar.style.width = done.size / TASKS.length * 100 + "%";
+    $("taskText").textContent = `${done.size} / ${TASKS.length} JOBS`;
+  }
+}
+let toastT = null;
+function toast(msg){
+  const el = $("toast");
+  el.textContent = msg; el.style.opacity = 1;
+  el.classList.toggle("small", lobbyOn);   // don't cover your bean in the waiting room
+  clearTimeout(toastT);
+  toastT = setTimeout(()=>{ el.style.opacity = 0; }, 1200);
+}
+
+/* =========================================================
+   11. LOOP
+   ========================================================= */
+let last = performance.now(), stepClock = 0, heartClock = 0;
+function loop(now){
+  tNow = now;
+  const dt = Math.min((now - last)/1000, 0.05);
+  last = now;
+
+  if (running && !popupOpen){
+    let mx = moveX, my = moveY;
+    if (keys["arrowleft"]||keys["a"]) mx = -1;
+    if (keys["arrowright"]||keys["d"]) mx = 1;
+    if (keys["arrowup"]||keys["w"]) my = -1;
+    if (keys["arrowdown"]||keys["s"]) my = 1;
+    const m = Math.hypot(mx,my);
+    if (m > 0.05){
+      const nx = mx/Math.max(m,1), ny = my/Math.max(m,1);
+      const vx = nx*SPEED*dt, vy = ny*SPEED*dt;
+      if (canStand(player.x+vx, player.y)) player.x += vx;
+      if (canStand(player.x, player.y+vy)) player.y += vy;
+      player.step += SPEED*dt*0.055;
+      if (Math.abs(vx) > 0.05) player.dir = vx > 0 ? 1 : -1;
+      stepClock -= dt;
+      if (stepClock <= 0){ sfx.step(); stepClock = 0.3; }
+    } else stepClock = 0;
+
+    // scary heartbeat when the impostor is close (you can't see him in the dark)
+    if (impostor && impostor.frozen <= 0){
+      const d = Math.hypot(impostor.x-player.x, impostor.y-player.y);
+      if (d < 260){
+        heartClock -= dt;
+        if (heartClock <= 0){ sfx.thump(d < 130); heartClock = d < 130 ? 0.42 : 0.72; }
+      } else heartClock = 0;
+    }
+    if (player.hurt > 0) player.hurt -= dt;
+
+    // ⚡ lightning bolt: grab it, the fog lifts for 10 seconds
+    if (bolt && Math.hypot(bolt.x-player.x, bolt.y-player.y) < 34){
+      bolt = null; power = POWER_TIME; toast("⚡ LIGHTS ON! ⚡"); sfx.bolt();
+    }
+    if (power > 0){
+      power -= dt;
+      if (power <= 0){ power = 0; boltWait = BOLT_WAIT; toast("THE DARK IS BACK 🌑"); sfx.dark(); }
+    } else if (!bolt && boltWait > 0){
+      boltWait -= dt;
+      if (boltWait <= 0) bolt = newBolt();        // pops up somewhere new
+    }
+
+    updateBots(dt);
+
+    $("roomName").textContent = roomAt(player.x, player.y);
+    if (role === "imp"){
+      $("btnUse").classList.toggle("on", !!nearestBot() && punchReady);
+      $("btnPunch").classList.toggle("on", !!nearestVent());
+    } else {
+      $("btnUse").classList.toggle("on", !!nearestTask());
+      $("btnPunch").classList.toggle("on", impostorClose() && punchReady && impostor.frozen<=0);
+    }
+  }
+
+  if (lobbyOn){ updateLobby(dt); drawLobby(); }
+  else if (player) draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* =========================================================
+   12. START AND END
+   ========================================================= */
+function show(id, on){ $(id).classList.toggle("hidden", !on); }
+
+function startGame(forceRole){
+  lobbyOn = false;
+  show("lobbyScreen", false);
+  newGame(forceRole);
+  show("startScreen", false); show("endScreen", false);
+  show("hud", false); show("roomName", false); show("stickZone", false); show("actionBtns", false);
+
+  const imp = role === "imp";
+  $("roleTitle").innerHTML = imp ? "YOU ARE THE<br><span>IMPOSTOR</span>" : "YOU ARE A<br>CREWMATE";
+  $("roleText").innerHTML = imp
+    ? "You are the ONLY impostor.<br>Every crewmate needs <b>TWO zaps</b> — the first one just hurts him and he runs!<br>Finish off " + ZAP_GOAL + " of them before the crew does all 16 jobs.<br>"
+      + "<b>USE</b> = ZAP the crewmate next to you.<br><b>VENT</b> = stand on a vent and zoom away.<br>Shhh. Nobody knows it's you. 🤫"
+    : "Do all 16 jobs.<br>One of the other beans is the Impostor.<br>He looks exactly like everybody else.";
+  $("roleScreen").style.background = imp
+    ? "radial-gradient(circle at 50% 30%, #5c1020, #100305)"
+    : "radial-gradient(circle at 50% 30%, #1b2452, #060812)";
+  $("btnUse").textContent = imp ? "ZAP" : "USE";
+  $("btnPunch").innerHTML = imp ? "VENT" : "MATH<br>PUNCH";
+  show("roleScreen", true);
+}
+function beginPlay(){
+  show("roleScreen", false);
+  show("hud", true); show("roomName", true); show("stickZone", true); show("actionBtns", true);
+  running = true;
+}
+function endGame(win){
+  running = false; endedAs = win;
+  win ? sfx.win() : sfx.lose();
+  if (role === "imp"){
+    $("endTitle").innerHTML = win ? "IMP<span>OSTOR</span> WINS!" : "THE CREW <span>WINS</span>";
+    $("endText").textContent = win
+      ? `You zapped ${ZAP_GOAL} crewmates. The ship is yours! ⚡`
+      : "The crew finished all 16 jobs. Too slow!";
+  } else {
+    $("endTitle").innerHTML = win ? "YOU <span>WIN!</span>" : "IMP<span>OSTOR</span> WINS";
+    $("endText").textContent = win
+      ? "All 16 jobs are done. The ship is safe! 🚀"
+      : "He caught you 3 times. Try again!";
+  }
+  show("endScreen", true);
+  show("hud", false); show("roomName", false); show("stickZone", false); show("actionBtns", false);
+}
+$("sndBtn").onclick = ()=>{
+  sfxOn = !sfxOn;
+  $("sndBtn").textContent = sfxOn ? "🔊" : "🔇";
+  if (sfxOn){ audioOn(); sfx.tap(); }
+};
+function tapped(fn){ return ()=>{ audioOn(); sfx.tap(); fn(); }; }
+$("playBtn").onclick     = tapped(openLobby);             // go decorate your bean first
+$("impBtn").onclick      = tapped(()=>startGame("imp"));  // skip straight in as the impostor
+$("roleGo").onclick      = tapped(beginPlay);
+$("againBtn").onclick    = tapped(openLobby);
+$("againImpBtn").onclick = tapped(()=>startGame("imp"));
+$("lobbyStart").onclick  = tapped(()=>startGame());       // random role, like playing with friends
+$("lobbyImp").onclick    = tapped(()=>startGame("imp"));
+</script>
+</body>
+</html>
